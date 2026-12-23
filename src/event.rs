@@ -54,6 +54,8 @@
 //!             #[cfg(feature = "bracketed-paste")]
 //!             Event::Paste(data) => println!("{:?}", data),
 //!             Event::Resize(width, height) => println!("New size {}x{}", width, height),
+//!             #[cfg(feature = "osc-sequence")]
+//!             Event::OscSequence(data) => println!("{:?}", data),
 //!         }
 //!     }
 //!     execute!(
@@ -100,6 +102,8 @@
 //!                 #[cfg(feature = "bracketed-paste")]
 //!                 Event::Paste(data) => println!("Pasted {:?}", data),
 //!                 Event::Resize(width, height) => println!("New size {}x{}", width, height),
+//!                 #[cfg(feature = "osc-sequence")]
+//!                 Event::OscSequence(data) => println!("{:?}", data),
 //!             }
 //!         } else {
 //!             // Timeout expired and no `Event` is available
@@ -545,7 +549,10 @@ impl Command for PopKeyboardEnhancementFlags {
 /// Represents an event.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "derive-more", derive(IsVariant))]
-#[cfg_attr(not(feature = "bracketed-paste"), derive(Copy))]
+#[cfg_attr(
+    not(any(feature = "bracketed-paste", feature = "osc-sequence")),
+    derive(Copy)
+)]
 #[derive(Debug, PartialOrd, PartialEq, Eq, Clone, Hash)]
 pub enum Event {
     /// The terminal gained focus
@@ -563,6 +570,9 @@ pub enum Event {
     /// An resize event with new dimensions after resize (columns, rows).
     /// **Note** that resize events can occur in batches.
     Resize(u16, u16),
+    /// An OSC (Operating System Command) sequence (unix-only)
+    #[cfg(feature = "osc-sequence")]
+    OscSequence(Vec<u8>),
 }
 
 impl Event {

@@ -74,6 +74,8 @@ pub(crate) fn parse_event(
                         }
                     }
                     b'[' => parse_csi(buffer),
+                    #[cfg(feature = "osc-sequence")]
+                    b']' => parse_osc(buffer),
                     b'\x1B' => Ok(Some(InternalEvent::Event(Event::Key(KeyCode::Esc.into())))),
                     _ => parse_event(&buffer[1..], input_available).map(|event_option| {
                         event_option.map(|event| {
@@ -211,6 +213,29 @@ pub(crate) fn parse_csi(buffer: &[u8]) -> io::Result<Option<InternalEvent>> {
     };
 
     Ok(input_event.map(InternalEvent::Event))
+}
+
+#[cfg(feature = "osc-sequence")]
+pub(crate) fn parse_osc(buffer: &[u8]) -> io::Result<Option<InternalEvent>> {
+    assert!(buffer.starts_with(b"\x1b]"));
+
+    if buffer.len() == 2 {
+        return Ok(None);
+    }
+
+    let mut event = None;
+    for i in 2..buffer.len() {
+        if buffer[i] == b'\x07' || buffer[i] == b'\x9C' {
+            event = Some(Event::OscSequence(Vec::from(&buffer[2..i])));
+            break;
+        }
+        if (i < buffer.len() - 1) && (&buffer[i..i + 2] == b"\x1B\x5C") {
+            event = Some(Event::OscSequence(Vec::from(&buffer[2..i])));
+            break;
+        }
+    }
+
+    Ok(event.map(InternalEvent::Event))
 }
 
 pub(crate) fn next_parsed<T>(iter: &mut dyn Iterator<Item = &str>) -> io::Result<T>
@@ -1502,5 +1527,37 @@ mod tests {
                 KeyEventKind::Release,
             )))),
         );
+    }
+
+    #[test]
+    #[cfg(feature = "osc-sequence")]
+    fn test_parse_osc_delimiters() {
+        assert_eq!(
+            parse_event(b"\x1b]10;?\x07", false).unwrap(),
+            Some(InternalEvent::Event(Event::OscSequence(Vec::from(b"10;?"))))
+        );
+
+        assert_eq!(
+            parse_event(b"\x1b]10;?\x9C", false).unwrap(),
+            Some(InternalEvent::Event(Event::OscSequence(Vec::from(b"10;?"))))
+        );
+
+        assert_eq!(
+            parse_event(b"\x1b]10;?\x1B\x5C", false).unwrap(),
+            Some(InternalEvent::Event(Event::OscSequence(Vec::from(b"10;?"))))
+        );
+
+        assert_eq!(
+            parse_event(b"\x1b]10;?\x1B\x1B\x5C", false).unwrap(),
+            Some(InternalEvent::Event(Event::OscSequence(Vec::from(
+                b"10;?\x1B"
+            ))))
+        );
+    }
+
+    #[test]
+    #[cfg(feature = "osc-sequence")]
+    fn test_parse_osc_with_no_delimiter() {
+        assert_eq!(parse_event(b"\x1b]10;?", false).unwrap(), None)
     }
 }

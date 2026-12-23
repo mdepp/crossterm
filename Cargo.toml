@@ -50,6 +50,8 @@ derive-more = ["dep:derive_more"]
 ## Enables interacting with a host clipboard via [`clipboard`](clipboard/index.html)
 osc52 = ["dep:base64"]
 
+osc-sequence = []
+
 [dependencies]
 base64 = { version = "0.22", optional = true }
 bitflags = { version = "2.9" }
